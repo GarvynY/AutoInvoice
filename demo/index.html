@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AutoInvoice - Neural Network Invoice Automation</title>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --panel: #ffffff;
+    --ink: #1a2332;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --blue: #2563eb;
+    --blue-soft: #eff6ff;
+    --green: #059669;
+    --green-soft: #ecfdf5;
+    --amber: #d97706;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  .app { max-width: 1360px; margin: 0 auto; padding: 20px 28px 16px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 2px solid var(--ink); padding-bottom: 12px; margin-bottom: 18px; }
+  header h1 { font-size: 27px; margin: 0; letter-spacing: -0.5px; }
+  header h1 span { color: var(--blue); }
+  header .sub { font-size: 14px; color: var(--muted); }
+  .cols { display: grid; grid-template-columns: 1fr 1.15fr; gap: 20px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .panel h2 { font-size: 15px; margin: 0 0 12px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
+  .samples { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+  .samples button { font-size: 12px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 20px; background: var(--blue-soft); color: var(--blue); cursor: pointer; font-weight: 600; }
+  .samples button:hover { background: #dbeafe; }
+  .samples button.active { background: var(--blue); color: white; border-color: var(--blue); }
+  textarea { width: 100%; height: 274px; resize: none; font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: 12.5px; line-height: 1.55; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #fbfcfe; color: var(--ink); }
+  .run { width: 100%; margin-top: 12px; padding: 12px; font-size: 15px; font-weight: 600; color: white; background: var(--blue); border: none; border-radius: 8px; cursor: pointer; }
+  .run:hover { background: #1d4ed8; }
+  .run:disabled { background: #93b4f5; cursor: wait; }
+  .hint { font-size: 11.5px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
+  .pipeline { display: flex; gap: 6px; margin-bottom: 14px; }
+  .step { flex: 1; text-align: center; padding: 9px 4px; border: 1px solid var(--line); border-radius: 8px; background: #fbfcfe; font-size: 11.5px; color: var(--muted); transition: all .3s; }
+  .step b { display: block; font-size: 12.5px; margin-bottom: 2px; color: var(--ink); }
+  .step.on { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); }
+  .step.on b { color: var(--blue); }
+  .step.ok { background: var(--green-soft); border-color: var(--green); color: var(--green); }
+  .step.ok b { color: var(--green); }
+  .result { min-height: 300px; }
+  .placeholder { height: 300px; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 14px; text-align: center; border: 1px dashed var(--line); border-radius: 8px; }
+  .verdict { display: flex; align-items: center; justify-content: space-between; background: var(--green-soft); border: 1px solid #a7f3d0; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+  .verdict .label { font-size: 12px; color: var(--green); text-transform: uppercase; letter-spacing: .7px; }
+  .verdict .value { font-size: 22px; font-weight: 700; color: #065f46; }
+  .verdict .conf { font-size: 14px; color: var(--green); font-weight: 600; }
+  .bars { margin-bottom: 14px; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; font-size: 12px; }
+  .bar-row .name { width: 112px; color: var(--muted); }
+  .bar-track { flex: 1; height: 12px; background: #eef2f7; border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; width: 0; background: #cbd5e1; border-radius: 6px; transition: width .6s ease; }
+  .bar-fill.win { background: var(--green); }
+  .bar-row .pct { width: 62px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  td:first-child { width: 140px; color: var(--muted); font-size: 12px; }
+  td:last-child { font-weight: 600; font-family: "SFMono-Regular", Consolas, monospace; }
+  .foot { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; }
+  .metric { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px; }
+  .metric .v { font-size: 24px; font-weight: 700; color: var(--blue); letter-spacing: -0.5px; }
+  .metric .k { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .note { font-size: 11px; color: var(--muted); margin-top: 10px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Auto<span>Invoice</span> - Neural Network Invoice Automation</h1>
+    <div class="sub">MAEG5735 Applied Computational Intelligence &nbsp;|&nbsp; Tutorial 1: Neural Network</div>
+  </header>
+
+  <div class="cols">
+    <section class="panel">
+      <h2>1. Input invoice (OCR text)</h2>
+      <div class="samples" id="samples"></div>
+      <textarea id="invoiceText" spellcheck="false"></textarea>
+      <button class="run" id="runBtn">Run AutoInvoice pipeline</button>
+      <div class="hint">Five sample invoices produce the exact predictions measured from the trained MLP. Custom text uses a lightweight keyword classifier for illustration only.</div>
+    </section>
+
+    <section class="panel">
+      <h2>2. Processing pipeline &amp; output</h2>
+      <div class="pipeline" id="pipeline">
+        <div class="step" data-step="0"><b>OCR text</b>Raw invoice</div>
+        <div class="step" data-step="1"><b>TF-IDF</b>800 features</div>
+        <div class="step" data-step="2"><b>MLP</b>64 &rarr; 32 &rarr; 5</div>
+        <div class="step" data-step="3"><b>Output</b>Structured row</div>
+      </div>
+      <div class="result" id="result">
+        <div class="placeholder">Select a sample invoice and press <b>Run AutoInvoice pipeline</b> to see the classification and extracted fields.</div>
+      </div>
+    </section>
+  </div>
+
+  <div class="foot">
+    <div class="metric"><div class="v">99.17%</div><div class="k">Test accuracy (120 held-out invoices)</div></div>
+    <div class="metric"><div class="v">97.92%</div><div class="k">5-fold cross-validation accuracy</div></div>
+    <div class="metric"><div class="v">0.06 ms</div><div class="k">Model inference per invoice</div></div>
+    <div class="metric"><div class="v">~90 s &rarr; 0</div><div class="k">Manual typing eliminated per invoice</div></div>
+  </div>
+  <div class="note">Synthetic dataset (600 invoices, 5 categories, 18% cross-category wording noise). Metrics are from src/train.py. Inference time excludes OCR.</div>
+</div>
+
+<script>
+const EXAMPLES = [
+  {
+    "category": "Accommodation",
+    "text": "INVOICE / TAX RECEIPT\nInvoice No: INV-2026-00386\nDate: 2026-10-24\nVendor: Riverside Suites\nTax ID: 49057246\nItem: Twin Room x 6\nDescription: room charge; Twin Room supplied for corporate use.\nSubtotal: 1555.98\nTax (6%): 93.36\nTOTAL AMOUNT: 1649.34\nPayment Method: Bank Transfer\nThank you for your business.",
+    "prediction": {"invoice_no":"INV-2026-00386","date":"2026-10-24","vendor":"Riverside Suites","tax_id":"49057246","item":"Twin Room x 6","total_amount":1649.34,"category":"Accommodation","confidence":0.9994,"all_confidences":{"Accommodation":0.9994,"Catering":0.0002,"Office Supplies":0.0002,"Transport":0.0002,"Utilities":0.0}}
+  },
+  {
+    "category": "Catering",
+    "text": "INVOICE / TAX RECEIPT\nInvoice No: INV-2026-00022\nDate: 2026-07-09\nVendor: Happy Noodle House\nTax ID: 71070189\nItem: Dinner Buffet x 7\nDescription: beverage; Dinner Buffet supplied for corporate use.\nSubtotal: 82.39\nTax (6%): 4.94\nTOTAL AMOUNT: 87.33\nPayment Method: Cash\nThank you for your business.",
+    "prediction": {"invoice_no":"INV-2026-00022","date":"2026-07-09","vendor":"Happy Noodle House","tax_id":"71070189","item":"Dinner Buffet x 7","total_amount":87.33,"category":"Catering","confidence":0.9993,"all_confidences":{"Accommodation":0.0001,"Catering":0.9993,"Office Supplies":0.0006,"Transport":0.0,"Utilities":0.0001}}
+  },
+  {
+    "category": "Office Supplies",
+    "text": "INVOICE / TAX RECEIPT\nInvoice No: INV-2026-00353\nDate: 2026-01-06\nVendor: OfficeMart\nTax ID: 76091781\nItem: Printer Cartridge x 6\nDescription: desk; Printer Cartridge supplied for corporate use.\nSubtotal: 646.80\nTax (9%): 58.21\nTOTAL AMOUNT: 705.01\nPayment Method: Bank Transfer\nThank you for your business.",
+    "prediction": {"invoice_no":"INV-2026-00353","date":"2026-01-06","vendor":"OfficeMart","tax_id":"76091781","item":"Printer Cartridge x 6","total_amount":705.01,"category":"Office Supplies","confidence":0.9981,"all_confidences":{"Accommodation":0.0004,"Catering":0.0009,"Office Supplies":0.9981,"Transport":0.0003,"Utilities":0.0004}}
+  },
+  {
+    "category": "Transport",
+    "text": "INVOICE / TAX RECEIPT\nInvoice No: INV-2026-00212\nDate: 2026-01-07\nVendor: Metro Taxi Co.\nTax ID: 77878323\nItem: Bus Pass x 2\nDescription: journey; Bus Pass supplied for corporate use.\nSubtotal: 1423.12\nTax (6%): 85.39\nTOTAL AMOUNT: 1508.51\nPayment Method: Corporate Account\nThank you for your business.",
+    "prediction": {"invoice_no":"INV-2026-00212","date":"2026-01-07","vendor":"Metro Taxi Co.","tax_id":"77878323","item":"Bus Pass x 2","total_amount":1508.51,"category":"Transport","confidence":0.9999,"all_confidences":{"Accommodation":0.0,"Catering":0.0,"Office Supplies":0.0,"Transport":0.9999,"Utilities":0.0}}
+  },
+  {
+    "category": "Utilities",
+    "text": "INVOICE / TAX RECEIPT\nInvoice No: INV-2026-00525\nDate: 2026-01-12\nVendor: City Power Grid\nTax ID: 83670115\nItem: Internet Subscription x 3\nDescription: meter reading; Internet Subscription supplied for corporate use.\nSubtotal: 1293.51\nTax (13%): 168.16\nTOTAL AMOUNT: 1461.67\nPayment Method: Credit Card\nThank you for your business.",
+    "prediction": {"invoice_no":"INV-2026-00525","date":"2026-01-12","vendor":"City Power Grid","tax_id":"83670115","item":"Internet Subscription x 3","total_amount":1461.67,"category":"Utilities","confidence":0.9998,"all_confidences":{"Accommodation":0.0,"Catering":0.0001,"Office Supplies":0.0001,"Transport":0.0,"Utilities":0.9998}}
+  }
+];
+
+const KEYWORDS = {
+  Accommodation: ["hotel","room","suite","check-in","lodging","hostel","inn"],
+  Catering: ["restaurant","meal","food","dining","beverage","cafe","lunch","dinner","bakery"],
+  "Office Supplies": ["paper","pen","printer","cartridge","stationery","desk","notebook","office"],
+  Transport: ["taxi","train","flight","bus","journey","travel","mileage","airport","ride"],
+  Utilities: ["electricity","water bill","telecom","gas","internet","subscription","meter","kwh","broadband"]
+};
+
+const samplesEl = document.getElementById("samples");
+const textEl = document.getElementById("invoiceText");
+const runBtn = document.getElementById("runBtn");
+const resultEl = document.getElementById("result");
+const steps = Array.from(document.querySelectorAll(".step"));
+let activeIndex = -1;
+
+EXAMPLES.forEach((ex, i) => {
+  const b = document.createElement("button");
+  b.textContent = ex.category;
+  b.onclick = () => {
+    activeIndex = i;
+    textEl.value = ex.text;
+    Array.from(samplesEl.children).forEach((el, j) => el.classList.toggle("active", j === i));
+  };
+  samplesEl.appendChild(b);
+});
+
+function field(pattern) {
+  const m = textEl.value.match(new RegExp(pattern, "i"));
+  return m ? m[1].trim() : "-";
+}
+
+function fallbackPredict(text) {
+  const lower = text.toLowerCase();
+  const scores = {};
+  for (const cat of Object.keys(KEYWORDS)) {
+    scores[cat] = KEYWORDS[cat].reduce((s, k) => s + (lower.includes(k) ? 1 : 0), 0);
+  }
+  const winner = Object.keys(scores).sort((a, b) => scores[b] - scores[a])[0];
+  const total = Object.values(scores).reduce((a, b) => a + b, 0) || 1;
+  const all = {};
+  for (const cat of Object.keys(scores)) all[cat] = Math.max(scores[cat] / total, 0.001);
+  return {category: winner, confidence: all[winner], all_confidences: all, approximate: true};
+}
+
+function render(pred) {
+  const rows = [
+    ["Invoice number", field("Invoice No:\\s*([A-Z0-9-]+)")],
+    ["Date", field("Date:\\s*(\\d{4}-\\d{2}-\\d{2})")],
+    ["Vendor", field("Vendor:\\s*(.+)")],
+    ["Tax ID", field("Tax ID:\\s*(\\d+)")],
+    ["Item", field("Item:\\s*(.+)")],
+    ["Total amount", field("TOTAL AMOUNT:\\s*([0-9]+\\.[0-9]{2})")]
+  ];
+  const bars = Object.entries(pred.all_confidences).sort((a, b) => b[1] - a[1]).map(([name, p]) => {
+    const width = Math.max(p * 100, 0.6);
+    return `<div class="bar-row"><div class="name">${name}</div><div class="bar-track"><div class="bar-fill ${name === pred.category ? "win" : ""}" data-w="${width}"></div></div><div class="pct">${(p * 100).toFixed(2)}%</div></div>`;
+  }).join("");
+  resultEl.innerHTML = `
+    <div class="verdict">
+      <div><div class="label">Neural network classification</div><div class="value">${pred.category}</div></div>
+      <div class="conf">confidence ${(pred.confidence * 100).toFixed(2)}%${pred.approximate ? " (keyword demo)" : ""}</div>
+    </div>
+    <div class="bars">${bars}</div>
+    <table>${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table>`;
+  requestAnimationFrame(() => {
+    document.querySelectorAll(".bar-fill").forEach(el => { el.style.width = el.dataset.w + "%"; });
+  });
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+runBtn.onclick = async () => {
+  if (!textEl.value.trim()) return;
+  runBtn.disabled = true;
+  steps.forEach(s => s.className = "step");
+  resultEl.innerHTML = '<div class="placeholder">Running pipeline...</div>';
+  for (let i = 0; i < steps.length; i++) {
+    steps[i].classList.add("on");
+    await sleep(420);
+    steps[i].classList.remove("on");
+    steps[i].classList.add("ok");
+  }
+  const pred = activeIndex >= 0 && EXAMPLES[activeIndex].text === textEl.value
+    ? EXAMPLES[activeIndex].prediction
+    : fallbackPredict(textEl.value);
+  render(pred);
+  runBtn.disabled = false;
+};
+
+textEl.oninput = () => {
+  activeIndex = -1;
+  Array.from(samplesEl.children).forEach(el => el.classList.remove("active"));
+};
+</script>
+</body>
+</html>
